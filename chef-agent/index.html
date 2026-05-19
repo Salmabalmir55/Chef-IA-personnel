@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chef IA : Agent Culinaire Personnel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f5f5f0; min-height: 100vh; }
+
+  .app { display: grid; grid-template-columns: 280px 1fr; height: 100vh; overflow: hidden; }
+
+  .sidebar { background: #fff; border-right: 0.5px solid #e0e0e0; display: flex; flex-direction: column; overflow: hidden; }
+  .sidebar-header { padding: 1rem 1.25rem; border-bottom: 0.5px solid #e0e0e0; }
+  .chef-avatar { width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(135deg, #e8f5e9, #a5d6a7); display: flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 0.5rem; }
+  .chef-name { font-weight: 500; font-size: 15px; color: #212121; }
+  .chef-sub { font-size: 12px; color: #757575; }
+  .status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #4caf50; margin-right: 5px; }
+
+  .sidebar-section { padding: 0.75rem 1.25rem; border-bottom: 0.5px solid #e0e0e0; }
+  .section-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: #9e9e9e; margin-bottom: 0.5rem; }
+
+  .ingredient-input { display: flex; gap: 6px; margin-bottom: 0.5rem; }
+  .ingredient-input input { flex: 1; font-size: 13px; padding: 5px 8px; border: 0.5px solid #bdbdbd; border-radius: 8px; background: #fafafa; color: #212121; outline: none; }
+  .ingredient-input input:focus { border-color: #4caf50; }
+  .btn-add { background: #4caf50; color: white; border: none; border-radius: 8px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+  .btn-add:hover { background: #43a047; }
+
+  .tag-list { display: flex; flex-wrap: wrap; gap: 4px; max-height: 90px; overflow-y: auto; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 20px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+  .tag-ingr { background: #e8f5e9; color: #2e7d32; border: 0.5px solid #a5d6a7; }
+  .tag-ingr:hover { background: #c8e6c9; }
+
+  .memory-list { display: flex; flex-direction: column; gap: 4px; max-height: 120px; overflow-y: auto; }
+  .memory-item { font-size: 12px; color: #616161; background: #fafafa; border-radius: 8px; padding: 4px 8px; display: flex; align-items: flex-start; gap: 5px; }
+  .mem-label { font-size: 10px; padding: 1px 5px; border-radius: 10px; background: #fff8e1; color: #f57f17; border: 0.5px solid #ffe082; white-space: nowrap; }
+
+  .sidebar-footer { margin-top: auto; padding: 0.75rem 1.25rem; border-top: 0.5px solid #e0e0e0; }
+  .btn-clear { width: 100%; font-size: 12px; color: #9e9e9e; background: none; border: 0.5px solid #e0e0e0; border-radius: 8px; padding: 5px; cursor: pointer; }
+  .btn-clear:hover { color: #e53935; border-color: #ef9a9a; background: #ffebee; }
+
+  .chat-area { display: flex; flex-direction: column; overflow: hidden; }
+  .chat-header { padding: 0.75rem 1.25rem; background: #fff; border-bottom: 0.5px solid #e0e0e0; display: flex; align-items: center; justify-content: space-between; }
+  .chat-title { font-weight: 500; font-size: 14px; color: #212121; }
+  .web-badge { font-size: 11px; padding: 2px 8px; border-radius: 20px; background: #e3f2fd; color: #1565c0; border: 0.5px solid #90caf9; display: flex; align-items: center; gap: 4px; }
+  .web-dot { width: 6px; height: 6px; border-radius: 50%; background: #1565c0; }
+
+  .messages { flex: 1; overflow-y: auto; padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; }
+
+  .msg { display: flex; gap: 8px; align-items: flex-start; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .msg-user { flex-direction: row-reverse; }
+  .msg-avatar { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+  .msg-chef-av { background: #e8f5e9; }
+  .msg-user-av { background: #e3f2fd; font-size: 12px; font-weight: 500; color: #1565c0; }
+  .bubble { max-width: 75%; border-radius: 12px; padding: 0.6rem 0.9rem; font-size: 13.5px; line-height: 1.6; }
+  .bubble-chef { background: #fff; border: 0.5px solid #e0e0e0; color: #212121; }
+  .bubble-user { background: #e8f5e9; color: #1b5e20; }
+
+  .recipe-card { background: #fff; border: 0.5px solid #e0e0e0; border-radius: 12px; padding: 0.9rem 1.1rem; margin-top: 4px; max-width: 75%; animation: fadeIn 0.4s ease; }
+  .recipe-title { font-weight: 500; font-size: 14px; color: #212121; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .recipe-badge { font-size: 10px; padding: 1px 7px; border-radius: 10px; font-weight: 400; }
+  .badge-web { background: #e3f2fd; color: #1565c0; border: 0.5px solid #90caf9; }
+  .badge-mem { background: #e8f5e9; color: #2e7d32; border: 0.5px solid #a5d6a7; }
+  .recipe-section { font-size: 11px; font-weight: 500; color: #9e9e9e; text-transform: uppercase; letter-spacing: 0.05em; margin: 8px 0 3px; }
+  .recipe-ingr-list { display: flex; flex-wrap: wrap; gap: 3px; }
+  .recipe-ingr { font-size: 11px; padding: 1px 7px; border-radius: 10px; }
+  .ingr-have { background: #e8f5e9; color: #2e7d32; border: 0.5px solid #a5d6a7; }
+  .ingr-missing { background: #ffebee; color: #c62828; border: 0.5px solid #ef9a9a; }
+  .recipe-steps { font-size: 12.5px; color: #616161; line-height: 1.7; }
+  .recipe-steps ol { padding-left: 16px; }
+  .recipe-steps li { margin-bottom: 2px; }
+  .chef-tip { margin-top: 8px; font-size: 12px; color: #2e7d32; background: #e8f5e9; border-radius: 8px; padding: 6px 10px; }
+
+  .typing { display: flex; gap: 3px; align-items: center; padding: 8px 12px; background: #fff; border: 0.5px solid #e0e0e0; border-radius: 12px; width: fit-content; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #9e9e9e; animation: bounce 1s infinite; }
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%,80%,100% { transform: translateY(0); } 40% { transform: translateY(-5px); } }
+
+  .input-area { padding: 0.75rem 1.25rem; background: #fff; border-top: 0.5px solid #e0e0e0; display: flex; gap: 8px; align-items: flex-end; }
+  .chat-input { flex: 1; font-size: 13.5px; padding: 8px 12px; border: 0.5px solid #bdbdbd; border-radius: 12px; background: #fafafa; color: #212121; outline: none; resize: none; line-height: 1.5; max-height: 100px; font-family: inherit; }
+  .chat-input:focus { border-color: #4caf50; }
+  .btn-send { background: #4caf50; color: white; border: none; border-radius: 12px; padding: 8px 16px; font-size: 13px; cursor: pointer; flex-shrink: 0; }
+  .btn-send:hover { background: #43a047; }
+  .btn-send:disabled { background: #bdbdbd; cursor: not-allowed; }
+
+  .quick-btns { padding: 0 1.25rem 0.5rem; display: flex; flex-wrap: wrap; gap: 5px; background: #fff; }
+  .quick-btn { font-size: 11.5px; padding: 4px 10px; border: 0.5px solid #bdbdbd; border-radius: 20px; background: none; color: #616161; cursor: pointer; }
+  .quick-btn:hover { background: #fafafa; color: #212121; }
+
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; color: #9e9e9e; text-align: center; gap: 8px; }
+  .empty-icon { font-size: 40px; }
+  .empty-title { font-size: 14px; font-weight: 500; color: #616161; }
+  .empty-sub { font-size: 12px; }
+
+  /* Config panel */
+  .config-panel { background: #fff8e1; border: 0.5px solid #ffe082; border-radius: 8px; padding: 8px 12px; margin: 8px 1.25rem; font-size: 12px; color: #f57f17; }
+  .config-panel input { width: 100%; margin-top: 4px; font-size: 12px; padding: 4px 8px; border: 0.5px solid #ffe082; border-radius: 6px; background: #fff; color: #212121; outline: none; }
+  .config-panel input:focus { border-color: #f57f17; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <div class="chef-avatar">👨‍🍳</div>
+      <div class="chef-name">Chef IA</div>
+      <div class="chef-sub"><span class="status-dot"></span>Agent culinaire actif</div>
+    </div>
+
+    <!-- API Key -->
+    <div class="config-panel">
+      🔑 Clé API 
+      <input type="password" id="api-key" placeholder="sk-ant-..." />
+    </div>
+
+    <!-- Ingrédients -->
+    <div class="sidebar-section">
+      <div class="section-label">🧊 Réfrigérateur</div>
+      <div class="ingredient-input">
+        <input type="text" id="ing-input" placeholder="Ajouter un ingrédient..." />
+        <button class="btn-add" onclick="addIngredient()">+</button>
+      </div>
+      <div class="tag-list" id="ing-list"><span style="font-size:11px;color:#9e9e9e;font-style:italic;">Aucun ingrédient ajouté</span></div>
+    </div>
+
+    <!-- Mémoire -->
+    <div class="sidebar-section" style="flex:1;overflow:hidden;display:flex;flex-direction:column;">
+      <div class="section-label"> Mémoire de l'agent</div>
+      <div class="memory-list" id="memory-list">
+        <div style="font-size:12px;color:#9e9e9e;font-style:italic;">La mémoire se remplit au fil de la conversation...</div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="btn-clear" onclick="clearAll()">↺ Réinitialiser l'agent</button>
+    </div>
+  </div>
+
+  <!-- CHAT -->
+  <div class="chat-area">
+    <div class="chat-header">
+      <div class="chat-title">Conversation avec Chef IA </div>
+      <div class="web-badge"><div class="web-dot"></div> Recherche web active</div>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">🍽️</div>
+        <div class="empty-title">Bienvenue ! Je suis Chef IA, votre agent culinaire personnel.</div>
+        <div class="empty-sub">Ajoutez vos ingrédients à gauche, entrez votre clé API,<br>puis demandez-moi une recette ou un conseil.</div>
+      </div>
+    </div>
+
+    <div class="quick-btns">
+      <button class="quick-btn" onclick="quickSend('Propose-moi une recette avec mes ingrédients disponibles')">🍳 Suggère une recette</button>
+      <button class="quick-btn" onclick="quickSend('Je suis végétarien, adapte tes suggestions')">🌿 Je suis végétarien</button>
+      <button class="quick-btn" onclick="quickSend('Quelles techniques de cuisson recommandes-tu ?')">🔥 Techniques de cuisson</button>
+      <button class="quick-btn" onclick="quickSend('Propose un menu complet pour ce soir')">📋 Menu complet</button>
+    </div>
+
+    <div class="input-area">
+      <textarea class="chat-input" id="chat-input" placeholder="Parlez à Chef IA..." rows="1"
+        onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <button class="btn-send" id="send-btn" onclick="sendMessage()">Envoyer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let ingredients = [];
+let memory = [];
+let messages = [];
+let isLoading = false;
+
+const API_URL = "https://api.groq.com/openai/v1/chat/completions";
+function getApiKey() {
+  return document.getElementById('api-key').value.trim();
+}
+
+function buildSystemPrompt() {
+  const ingStr = ingredients.length > 0 ? ingredients.join(', ') : 'Aucun ingrédient renseigné pour le moment';
+  const memStr = memory.length > 0 ? memory.map(m => `- [${m.type}] ${m.content}`).join('\n') : 'Aucune préférence enregistrée';
+  return `Tu es Chef IA, un chef cuisinier personnel expert, chaleureux et créatif. Tu parles en français.
+
+## Rôle
+Tu aides l'utilisateur à cuisiner intelligemment avec les ingrédients qu'il a à disposition. Tu mémorises ses préférences et contraintes alimentaires au fil de la conversation.
+
+## Ingrédients disponibles dans le réfrigérateur de l'utilisateur
+${ingStr}
+
+## Mémoire des préférences et informations de l'utilisateur
+${memStr}
+
+## Instructions
+1. TOUJOURS priorise les ingrédients disponibles dans le réfrigérateur de l'utilisateur.
+2. Quand tu proposes une recette, précise clairement quels ingrédients disponibles tu utilises et lesquels manquent.
+3. Quand l'utilisateur mentionne une préférence, allergie, restriction ou information personnelle, MÉMORISE-LA dans ta réponse en utilisant la balise: <memory type="TYPE">CONTENU</memory> (types: préférence, allergie, régime, info, technique)
+4. Si tu dois faire une recherche web pour des recettes ou techniques précises, indique-le avec: <web_search>requête de recherche</web_search>
+5. Propose des recettes adaptées, créatives et bien expliquées.
+6. Sois chaleureux, encourage l'utilisateur et donne des conseils de chef.
+7. Si l'utilisateur demande un plat spécifique, propose des substitutions avec les ingrédients disponibles.
+
+## Format de réponse pour les recettes
+Utilise cette structure JSON dans des balises <recipe>:
+<recipe>
+{
+  "titre": "Nom du plat",
+  "temps": "30 min",
+  "difficulte": "Facile",
+  "ingredients_dispo": ["ingr1", "ingr2"],
+  "ingredients_manquants": ["ingr3"],
+  "etapes": ["Étape 1...", "Étape 2...", "Étape 3..."],
+  "conseil_chef": "Astuce spéciale",
+  "source_web": true
+}
+</recipe>
+
+Sois créatif, bienveillant et professionnel comme un vrai chef !`;
+}
+
+function addIngredient() {
+  const input = document.getElementById('ing-input');
+  const val = input.value.trim();
+  if (!val || ingredients.includes(val.toLowerCase())) { input.value = ''; return; }
+  ingredients.push(val.toLowerCase());
+  input.value = '';
+  renderIngredients();
+}
+
+document.getElementById('ing-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addIngredient();
+});
+
+function removeIngredient(i) {
+  ingredients.splice(i, 1);
+  renderIngredients();
+}
+
+function renderIngredients() {
+  const list = document.getElementById('ing-list');
+  if (ingredients.length === 0) {
+    list.innerHTML = '<span style="font-size:11px;color:#9e9e9e;font-style:italic;">Aucun ingrédient ajouté</span>';
+    return;
+  }
+  list.innerHTML = ingredients.map((ing, i) =>
+    `<span class="tag tag-ingr" onclick="removeIngredient(${i})" title="Cliquer pour supprimer">${ing} <span style="font-size:14px;line-height:1;">×</span></span>`
+  ).join('');
+}
+
+function addMemory(type, content) {
+  if (memory.find(m => m.content === content)) return;
+  memory.push({ type, content });
+  renderMemory();
+}
+
+function renderMemory() {
+  const list = document.getElementById('memory-list');
+  if (memory.length === 0) {
+    list.innerHTML = '<div style="font-size:12px;color:#9e9e9e;font-style:italic;">La mémoire se remplit au fil de la conversation...</div>';
+    return;
+  }
+  const icons = { allergie: '🚫', régime: '🌿', préférence: '❤️', technique: '🔧', info: 'ℹ️' };
+  list.innerHTML = memory.map(m =>
+    `<div class="memory-item">
+      <span>${icons[m.type] || 'ℹ️'}</span>
+      <div style="flex:1">
+        <span class="mem-label">${m.type}</span>
+        <div style="margin-top:2px">${m.content}</div>
+      </div>
+    </div>`
+  ).join('');
+}
+
+function appendMsg(role, content, recipes = []) {
+  const container = document.getElementById('messages');
+  const empty = document.getElementById('empty-state');
+  if (empty) empty.remove();
+
+  const div = document.createElement('div');
+  div.className = `msg ${role === 'user' ? 'msg-user' : ''}`;
+  div.innerHTML = role === 'user'
+    ? `<div class="msg-avatar msg-user-av">Moi</div><div class="bubble bubble-user">${content}</div>`
+    : `<div class="msg-avatar msg-chef-av">👨‍🍳</div><div class="bubble bubble-chef">${content}</div>`;
+  container.appendChild(div);
+
+  recipes.forEach(recipe => {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;gap:8px;align-items:flex-start;';
+    const spacer = document.createElement('div');
+    spacer.style.width = '30px';
+    const card = document.createElement('div');
+    card.className = 'recipe-card';
+    card.innerHTML = `
+      <div class="recipe-title">🍽️ ${recipe.titre}
+        ${recipe.source_web ? '<span class="recipe-badge badge-web">🔍 Recherche web</span>' : ''}
+        ${recipe.ingredients_dispo?.length ? '<span class="recipe-badge badge-mem">✅ Vos ingrédients</span>' : ''}
+      </div>
+      <div style="font-size:11px;color:#9e9e9e;margin-bottom:6px;">⏱ ${recipe.temps || '?'} &nbsp;|&nbsp; 👨‍🍳 ${recipe.difficulte || '?'}</div>
+      ${recipe.ingredients_dispo?.length ? `<div class="recipe-section">Ingrédients disponibles</div><div class="recipe-ingr-list">${recipe.ingredients_dispo.map(i=>`<span class="recipe-ingr ingr-have">✓ ${i}</span>`).join('')}</div>` : ''}
+      ${recipe.ingredients_manquants?.length ? `<div class="recipe-section">À acheter</div><div class="recipe-ingr-list">${recipe.ingredients_manquants.map(i=>`<span class="recipe-ingr ingr-missing">+ ${i}</span>`).join('')}</div>` : ''}
+      ${recipe.etapes?.length ? `<div class="recipe-section">Préparation</div><div class="recipe-steps"><ol>${recipe.etapes.map(e=>`<li>${e}</li>`).join('')}</ol></div>` : ''}
+      ${recipe.conseil_chef ? `<div class="chef-tip">💡 <strong>Conseil du chef :</strong> ${recipe.conseil_chef}</div>` : ''}
+    `;
+    wrap.appendChild(spacer);
+    wrap.appendChild(card);
+    container.appendChild(wrap);
+  });
+
+  container.scrollTop = container.scrollHeight;
+}
+
+function showTyping() {
+  const container = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'msg';
+  div.id = 'typing-indicator';
+  div.innerHTML = `<div class="msg-avatar msg-chef-av">👨‍🍳</div><div class="typing"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function hideTyping() {
+  const t = document.getElementById('typing-indicator');
+  if (t) t.remove();
+}
+
+function parseResponse(text) {
+  const recipes = [];
+  for (const m of text.matchAll(/<recipe>([\s\S]*?)<\/recipe>/g)) {
+    try { recipes.push(JSON.parse(m[1].trim())); } catch(e) {}
+  }
+  for (const m of text.matchAll(/<memory type="([^"]+)">([^<]+)<\/memory>/g)) {
+    addMemory(m[1], m[2]);
+  }
+  const hasWebSearch = text.includes('<web_search>');
+  let cleanText = text
+    .replace(/<recipe>[\s\S]*?<\/recipe>/g, '')
+    .replace(/<memory[^>]*>[^<]*<\/memory>/g, '')
+    .replace(/<web_search>[^<]*<\/web_search>/g, hasWebSearch ? '<span style="font-size:11px;background:#e3f2fd;color:#1565c0;border-radius:10px;padding:1px 7px;border:0.5px solid #90caf9">🔍 Recherche web effectuée</span>' : '')
+    .trim();
+  return { cleanText, recipes };
+}
+
+async function sendMessage() {
+  if (isLoading) return;
+  const apiKey = getApiKey();
+  if (!apiKey) { alert('Veuillez entrer votre clé API  dans la barre latérale.'); return; }
+
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  appendMsg('user', text);
+  messages.push({ role: 'user', content: text });
+
+  isLoading = true;
+  document.getElementById('send-btn').disabled = true;
+  showTyping();
+
+  try {
+ const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        max_tokens: 1500,
+        messages: [
+          { role: 'system', content: buildSystemPrompt() },
+          ...messages
+        ]
+      })
+    });
+
+    const data = await res.json();
+    hideTyping();
+
+let assistantText = '';
+    if (data.choices) {
+      assistantText = data.choices[0]?.message?.content || '';
+    }
+    if (!assistantText && data.error) {
+      assistantText = `❌ Erreur API : ${data.error.message}`;
+    }
+
+    messages.push({ role: 'assistant', content: data.content || assistantText });
+    const { cleanText, recipes } = parseResponse(assistantText);
+    appendMsg('assistant', cleanText || 'Je réfléchis...', recipes);
+
+  } catch(e) {
+    hideTyping();
+    appendMsg('assistant', `❌ Erreur de connexion : ${e.message}`);
+  }
+
+  isLoading = false;
+  document.getElementById('send-btn').disabled = false;
+}
+
+function quickSend(text) {
+  document.getElementById('chat-input').value = text;
+  sendMessage();
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+}
+
+function clearAll() {
+  if (!confirm('Réinitialiser l\'agent ? Cela effacera la mémoire, les ingrédients et l\'historique.')) return;
+  ingredients = []; memory = []; messages = [];
+  renderIngredients(); renderMemory();
+  document.getElementById('messages').innerHTML = `
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">🍽️</div>
+      <div class="empty-title">Bienvenue ! Je suis Chef   IA, votre agent culinaire personnel.</div>
+      <div class="empty-sub">Ajoutez vos ingrédients à gauche, entrez votre clé API,<br>puis demandez-moi une recette ou un conseil.</div>
+    </div>`;
+}
+</script>
+</body>
+</html>
